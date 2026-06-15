@@ -1,35 +1,5 @@
-"""
-QUESTAO 3 - Black Friday Sales
-TREINAMENTO dos tres classificadores e calculo de TODAS as metricas pedidas.
-
-O sistema preve, a partir da circunstancia de uma venda:
-  - product_category  (categoria do produto)
-  - payment_method    (forma de pagamento)
-  - age_group         (faixa etaria do comprador)
-
-Para cada alvo demonstramos (itens a e b):
-  a) o pipeline ate o treinamento;
-  b) acuracia global, acuracia por classe (matriz de confusao), f1-score,
-     alem de especificidade e sensibilidade (macro, one-vs-rest).
-
-------------------------------------------------------------------------------
-PRE-PROCESSAMENTO IMPORTANTE (parte do item "a")
-------------------------------------------------------------------------------
-A base traz colunas IDENTIFICADORAS que NAO podem entrar como atributos:
-  - transaction_id (100k valores unicos), customer_id, product_id.
-Motivos:
-  1) sao identificadores: aplicar one-hot criaria dezenas de milhares de
-     colunas (estouro de memoria) e nao generalizam;
-  2) VAZAMENTO DE DADO: product_id determina sozinho a product_category
-     (cada produto pertence a uma unica categoria). Mante-lo daria uma
-     acuracia artificialmente perfeita, sem valor real.
-Regra automatica adotada: descartar colunas cujo nome termina em "id" e
-qualquer coluna textual (nao-alvo) com cardinalidade alta (> 50 categorias).
-
-DECISAO DE PROJETO: ao treinar um alvo, os outros dois alvos NAO entram como
-atributos (demonstracoes independentes, sem usar uma predicao como entrada de
-outra).
-"""
+# Questao 3 - Black Friday
+# Treina 3 classificadores (categoria, pagamento, faixa etaria) e mede tudo.
 
 import re
 import pickle
@@ -45,6 +15,7 @@ from sklearn.metrics import (accuracy_score, f1_score, confusion_matrix,
 
 
 def achar_coluna(df, candidatos):
+    # acha a coluna pelo nome, tolerando maiusculas/sublinhados/espacos
     norm = {c.lower().replace('_', '').replace(' ', ''): c for c in df.columns}
     for cand in candidatos:
         chave = cand.lower().replace('_', '').replace(' ', '')
@@ -54,7 +25,7 @@ def achar_coluna(df, candidatos):
 
 
 def espec_sens_macro(cm):
-    """especificidade e sensibilidade (macro, one-vs-rest) da matriz de confusao."""
+    # especificidade e sensibilidade por classe (one-vs-rest), media macro
     espec, sens = [], []
     total = cm.sum()
     for i in range(len(cm)):
@@ -78,13 +49,15 @@ alvos = {
 colunas_alvo = [c for c in alvos.values() if c]
 print('Colunas-alvo:', alvos)
 
+# descarta identificadores: product_id "entrega" a categoria (vazamento),
+# e os ids tem cardinalidade altissima (estouraria o one-hot)
 ids = [c for c in dados.columns
        if re.search(r'id$', c, re.I) and c not in colunas_alvo]
 alta_card = [c for c in dados.columns
              if c not in colunas_alvo and c not in ids
              and dados[c].dtype == object and dados[c].nunique() > 50]
 descartar = ids + alta_card
-print('Colunas descartadas (identificadores/alta cardinalidade):', descartar, '\n')
+print('Colunas descartadas:', descartar, '\n')
 
 for nome_alvo, coluna_alvo in alvos.items():
     if coluna_alvo is None:
@@ -92,7 +65,7 @@ for nome_alvo, coluna_alvo in alvos.items():
         continue
 
     print('=' * 70)
-    print(f'ALVO: {nome_alvo}  (coluna real: "{coluna_alvo}")')
+    print(f'ALVO: {nome_alvo}')
     print('=' * 70)
 
     X = dados.drop(columns=colunas_alvo + descartar)
@@ -105,13 +78,11 @@ for nome_alvo, coluna_alvo in alvos.items():
         ('num', MinMaxScaler(), col_num),
         ('cat', OneHotEncoder(handle_unknown='ignore'), col_cat),
     ])
+    # arvores podadas: modelo bem menor e generaliza melhor
     modelo = Pipeline([
         ('pre', pre),
-        # arvores podadas: modelo menor (cabe em repositorio Git) e menos
-        # overfitting -> generaliza melhor que a floresta totalmente crescida.
         ('clf', RandomForestClassifier(n_estimators=120, max_depth=18,
-                                       min_samples_leaf=20, random_state=42,
-                                       n_jobs=-1)),
+                                       min_samples_leaf=20, random_state=42, n_jobs=-1)),
     ])
 
     X_train, X_test, y_train, y_test = train_test_split(
@@ -128,8 +99,7 @@ for nome_alvo, coluna_alvo in alvos.items():
     f1m = f1_score(y_test, pred, average='macro')
     espec_m, sens_m, espec, sens = espec_sens_macro(cm)
 
-    print(f'\nAtributos usados: {list(X.columns)}')
-    print(f'\nAcuracia global : {acc:.4f}   (baseline/maior classe: {baseline:.4f})')
+    print(f'\nAcuracia global : {acc:.4f}   (baseline: {baseline:.4f})')
     print(f'F1-score (weighted): {f1w:.4f}   F1-score (macro): {f1m:.4f}')
     print(f'Especificidade (macro): {espec_m:.4f}')
     print(f'Sensibilidade  (macro): {sens_m:.4f}')
@@ -138,18 +108,16 @@ for nome_alvo, coluna_alvo in alvos.items():
     print(pd.DataFrame(cm, index=[f'real:{c}' for c in classes],
                        columns=[f'pred:{c}' for c in classes]).to_string())
 
-    print('\nPor classe (acuracia=sensibilidade, especificidade):')
+    print('\nPor classe (sensibilidade, especificidade):')
     for i, c in enumerate(classes):
-        total_real = cm[i].sum()
-        print(f'  {c:16s} acert={cm[i, i]}/{total_real} '
+        print(f'  {c:16s} acert={cm[i, i]}/{cm[i].sum()} '
               f'sens={sens[i]:.3f} espec={espec[i]:.3f}')
 
-    print('\nRelatorio (precision/recall/f1 por classe):')
+    print('\nRelatorio:')
     print(classification_report(y_test, pred, zero_division=0))
 
-    arq = f'bf_modelo_{nome_alvo}.pkl'
-    pickle.dump(modelo, open(arq, 'wb'))
-    print(f'Modelo salvo: {arq}\n')
+    pickle.dump(modelo, open(f'bf_modelo_{nome_alvo}.pkl', 'wb'))
+    print(f'Modelo salvo: bf_modelo_{nome_alvo}.pkl\n')
 
 pickle.dump(colunas_alvo, open('bf_colunas_alvo.pkl', 'wb'))
 pickle.dump(descartar, open('bf_colunas_descartar.pkl', 'wb'))

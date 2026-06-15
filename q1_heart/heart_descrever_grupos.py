@@ -1,12 +1,5 @@
-"""
-QUESTAO 1 - Heart Failure
-DESCREVER OS GRUPOS (interpretacao dos centroides).
-
-Ajuda a JUSTIFICAR/INTERPRETAR o agrupamento: desnormaliza os centroides das
-colunas continuas (voltando a escala original) e mostra os binarios como
-proporcao media dentro de cada grupo. Assim conseguimos "ler" o perfil de
-cada cluster (ex.: grupo de pacientes mais velhos, com fracao de ejecao baixa).
-"""
+# Questao 1 - Heart Failure
+# Mostra o perfil medio de cada grupo (desnormalizando os centroides).
 
 import pickle
 import pandas as pd
@@ -21,17 +14,16 @@ ordem_colunas = pickle.load(open('ordem_colunas_heart.pkl', 'rb'))
 
 centroides = pd.DataFrame(cluster_heart.cluster_centers_, columns=ordem_colunas)
 
-# desnormalizar as continuas (voltar a unidade original)
+# volta as continuas para a unidade original
 cont = normalizador.inverse_transform(centroides[colunas_continuas])
 cont = pd.DataFrame(cont, columns=colunas_continuas).round(1)
 
-# binarios: media (proporcao) dentro do grupo, 0..1
+# binarias: proporcao media dentro do grupo
 bina = centroides[colunas_binarias].round(2)
 
 perfil = cont.join(bina)
 perfil.index.name = 'grupo'
 pd.set_option('display.width', 160)
 pd.set_option('display.max_columns', 20)
-print('Perfil medio de cada grupo (continuas em unidade real, '
-      'binarias como proporcao):\n')
+print('Perfil medio de cada grupo:\n')
 print(perfil)

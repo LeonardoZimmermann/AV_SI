@@ -1,18 +1,6 @@
-"""
-QUESTAO 3 - Black Friday Sales
-INFERENCIA (item c): dada a circunstancia de uma venda, o sistema indica
-  - a categoria de produto mais provavel
-  - a forma de pagamento mais provavel
-  - a faixa etaria mais provavel do comprador
-Cada indicacao vem com um GRAU DE CERTEZA, baseado no score (probabilidade)
-da classificacao.
-
-Observacao honesta: nesta base, apenas 'product_category' e previsivel acima
-do acaso. Para 'payment_method' e 'age_group' o modelo opera no nivel do
-baseline (a propria base nao tem padrao aprendivel para esses dois alvos), e
-o grau de certeza sera baixo e pouco discriminante - o que e o resultado
-correto a reportar.
-"""
+# Questao 3 - Black Friday
+# Dada a circunstancia de uma venda, indica categoria, pagamento e faixa etaria,
+# cada um com grau de certeza.
 
 import pickle
 import pandas as pd
@@ -23,8 +11,7 @@ modelos = {
     'Faixa etaria':         pickle.load(open('bf_modelo_age_group.pkl', 'rb')),
 }
 
-# Circunstancia de uma venda (num sistema real, viria do ponto de venda).
-# Basta informar os ATRIBUTOS da venda (sem os alvos e sem os identificadores).
+# circunstancia da venda (informar so os atributos, sem os alvos e sem ids)
 venda = pd.DataFrame([{
     'gender': 'Female',
     'city': 'San Francisco',
@@ -40,22 +27,11 @@ venda = pd.DataFrame([{
     'is_black_friday': 1,
 }])
 
-
-def prever(modelo, venda):
+for titulo, modelo in modelos.items():
     pred = modelo.predict(venda)[0]
     proba = modelo.predict_proba(venda)[0]
     certeza = proba.max()
     ranking = sorted(zip(modelo.classes_, proba), key=lambda t: -t[1])
-    return pred, certeza, ranking
-
-
-print('Circunstancia da venda:')
-print(venda.to_string(index=False))
-print()
-
-for titulo, modelo in modelos.items():
-    pred, certeza, ranking = prever(modelo, venda)
     print(f'>> {titulo}: {pred}  (certeza {certeza*100:.1f}%)')
     detalhe = ', '.join(f'{c}={p*100:.0f}%' for c, p in ranking[:3])
-    print(f'   top probabilidades: {detalhe}')
-    print()
+    print(f'   top probabilidades: {detalhe}\n')
