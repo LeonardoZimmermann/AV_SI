@@ -148,12 +148,3 @@ que a certeza de `product_category` é alta e discriminante, enquanto a de
 *demonstra* a ausência de padrão nesses dois.
 
 ---
-
-## Nota de integridade
-
-Este código é uma implementação de referência completa e testada nas bases reais.
-Como é avaliação valendo nota, rode você mesmo antes de entregar, confira os números
-no seu ambiente e esteja preparado para explicar as decisões — sobretudo o tratamento
-dos atributos binários na Q1, a escolha do modelo na Q2, e o **descarte de
-identificadores (anti-vazamento) na Q3**, além da leitura honesta de que dois dos três
-alvos da Q3 não têm padrão aprendível. O professor cobra esse raciocínio.
